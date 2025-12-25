@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>INFO SCANNER</title>
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: black;
+    color: #00ff66;
+    font-family: "Courier New", monospace;
+}
+
+canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 0;
+}
+
+#ui {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding-top: 40px;
+}
+
+h1 {
+    letter-spacing: 4px;
+    text-shadow: 0 0 15px #00ff66;
+}
+
+button {
+    margin-top: 20px;
+    background: transparent;
+    color: #00ff66;
+    border: 2px solid #00ff66;
+    padding: 12px 30px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #00ff66;
+    color: black;
+    box-shadow: 0 0 20px #00ff66;
+}
+
+#terminal {
+    margin: 40px auto;
+    max-width: 760px;
+    padding: 25px;
+    border: 1px solid #00ff66;
+    background: rgba(0,0,0,0.85);
+    text-align: left;
+    white-space: pre-line;
+    min-height: 260px;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div id="ui">
+    <h1>INFO SCANNER</h1>
+    <button id="start">INICIAR ESCANEO</button>
+    <div id="terminal">Sistema en espera_</div>
+</div>
+
+<script>
+// ===== MATRIX =====
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+const chars = "01アイウエオABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const fontSize = 16;
+let drops = Array(Math.floor(canvas.width / fontSize)).fill(1);
+
+function drawMatrix() {
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#00ff66";
+    ctx.font = fontSize + "px monospace";
+
+    drops.forEach((y, i) => {
+        const char = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(char, i * fontSize, y * fontSize);
+        drops[i] = y * fontSize > canvas.height && Math.random() > 0.98 ? 0 : y + 1;
+    });
+}
+setInterval(drawMatrix, 33);
+
+// ===== TYPE EFFECT =====
+function typeText(el, text, speed = 22, callback) {
+    el.textContent = "";
+    let i = 0;
+    const interval = setInterval(() => {
+        el.textContent += text[i++];
+        if (i >= text.length) {
+            clearInterval(interval);
+            if (callback) callback();
+        }
+    }, speed);
+}
+
+// ===== UTIL =====
+function addLine(arr, label, value) {
+    if (value !== undefined && value !== null && value !== "") {
+        arr.push(`${label}: ${value}`);
+    }
+}
+
+// ===== MAIN =====
+document.getElementById("start").addEventListener("click", async () => {
+    const terminal = document.getElementById("terminal");
+
+    typeText(
+        terminal,
+`Inicializando sistema...
+Cargando módulos de análisis...
+Recolectando datos del entorno...
+`,
+        28,
+        async () => {
+            const lines = [];
+
+            // --- DATOS DEL NAVEGADOR ---
+            addLine(lines, "Idioma", navigator.language);
+            addLine(lines, "Plataforma", navigator.platform);
+            addLine(lines, "Navegador", navigator.userAgent);
+            addLine(lines, "Pantalla", `${screen.width}x${screen.height}`);
+            addLine(lines, "Zona horaria", Intl.DateTimeFormat().resolvedOptions().timeZone);
+            addLine(lines, "Fecha local", new Date().toLocaleString());
+
+            // --- DATOS DE RED (IP) ---
+            try {
+                const res = await fetch("https://ipapi.co/json/");
+                const data = await res.json();
+
+                addLine(lines, "IP", data.ip);
+                addLine(lines, "País", data.country_name);
+                addLine(lines, "Código país", data.country_code);
+                addLine(lines, "Región", data.region);
+                addLine(lines, "Ciudad", data.city);
+                addLine(lines, "Proveedor", data.org);
+                addLine(lines, "ASN", data.asn);
+            } catch {
+                // Silencio absoluto si falla
+            }
+
+            // --- GPS (solo para contexto, no mostramos coords) ---
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    () => addLine(lines, "Ubicación", "Detectada"),
+                    () => {},
+                    { timeout: 5000 }
+                );
+            }
+
+            typeText(
+                terminal,
+`ESCANEO COMPLETADO ✔
+
+${lines.join("\n")}
+
+Estado del sistema: ESTABLE
+Acceso concedido.
+`,
+                18
+            );
+        }
+    );
+});
+</script>
+
+</body>
+</html>
